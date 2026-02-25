@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Japanese Master Platform</title>
+
+<style>
+:root {
+  --bg:#0f2027;
+  --card:rgba(255,255,255,0.08);
+  --text:white;
+  --accent:#00c6ff;
+}
+.light{
+  --bg:#f4f4f4;
+  --card:white;
+  --text:black;
+  --accent:#0077ff;
+}
+body{
+  margin:0;
+  font-family:Arial;
+  background:var(--bg);
+  color:var(--text);
+  transition:0.3s;
+}
+header{
+  text-align:center;
+  padding:20px;
+  font-size:24px;
+  font-weight:bold;
+}
+.container{
+  max-width:1000px;
+  margin:auto;
+  padding:20px;
+}
+.section{
+  background:var(--card);
+  padding:20px;
+  margin-bottom:20px;
+  border-radius:12px;
+}
+button,select{
+  padding:8px 12px;
+  border:none;
+  border-radius:6px;
+  background:var(--accent);
+  font-weight:bold;
+  cursor:pointer;
+  margin:5px 0;
+}
+input{
+  width:100%;
+  padding:10px;
+  border:none;
+  border-radius:6px;
+  margin-top:10px;
+}
+.word{
+  font-size:28px;
+  margin-top:10px;
+}
+.stats{
+  margin-top:10px;
+}
+.correct{color:#00ff9d;}
+.wrong{color:#ff4d4d;}
+.progressbar{
+  height:10px;
+  background:gray;
+  border-radius:5px;
+  margin-top:10px;
+}
+.progress{
+  height:100%;
+  width:0%;
+  background:limegreen;
+}
+.flashcard{
+  font-size:26px;
+  text-align:center;
+  padding:20px;
+}
+</style>
+</head>
+
+<body>
+
+<header>🇯🇵 Japanese Master Platform</header>
+
+<div class="container">
+
+<button onclick="toggleTheme()">Toggle Theme</button>
+
+<div class="section">
+<h2>Practice Mode</h2>
+
+<select id="level">
+<option value="n5">N5</option>
+<option value="n4">N4</option>
+<option value="n3">N3</option>
+</select>
+
+<select id="mode">
+<option value="kanaToRomaji">Kana → Romaji</option>
+<option value="romajiToKana">Romaji → Kana</option>
+<option value="listening">Listening Mode</option>
+</select>
+
+<br>
+<button onclick="nextWord()">Start / Next</button>
+
+<div class="word" id="display"></div>
+<input id="answer" placeholder="Type answer..." oninput="checkAnswer()">
+<div id="feedback"></div>
+
+<div class="stats">
+Score: <span id="score">0</span> |
+Streak: <span id="streak">0</span> |
+Accuracy: <span id="accuracy">0%</span>
+</div>
+
+<div class="progressbar">
+<div class="progress" id="progress"></div>
+</div>
+
+</div>
+
+<div class="section">
+<h2>Flashcard (Spaced Repetition)</h2>
+<button onclick="loadFlashcard()">New Card</button>
+<button onclick="flipCard()">Flip</button>
+<button onclick="markKnown()">I Knew This</button>
+<div class="flashcard" id="flashcard"></div>
+</div>
+
+</div>
+
+<script>
+const vocab = {
+n5:[
+{jp:"こんにちは",romaji:"konnichiwa"},
+{jp:"ありがとう",romaji:"arigatou"},
+{jp:"おはよう",romaji:"ohayou"},
+{jp:"さようなら",romaji:"sayounara"}
+],
+n4:[
+{jp:"勉強",romaji:"benkyou"},
+{jp:"仕事",romaji:"shigoto"},
+{jp:"旅行",romaji:"ryokou"}
+],
+n3:[
+{jp:"経験",romaji:"keiken"},
+{jp:"準備",romaji:"junbi"},
+{jp:"必要",romaji:"hitsuyou"}
+]
+};
+
+let current=null;
+let score=0,streak=0,attempts=0;
+let flashIndex=0;
+let flashFlipped=false;
+
+function saveProgress(){
+  localStorage.setItem("jpProgress",JSON.stringify({score,streak,attempts}));
+}
+
+function loadProgress(){
+  const data=JSON.parse(localStorage.getItem("jpProgress"));
+  if(data){
+    score=data.score;
+    streak=data.streak;
+    attempts=data.attempts;
+    updateStats();
+  }
+}
+loadProgress();
+
+function nextWord(){
+  const level=document.getElementById("level").value;
+  const words=vocab[level];
+  current=words[Math.floor(Math.random()*words.length)];
+  const mode=document.getElementById("mode").value;
+
+  if(mode==="kanaToRomaji"){
+    document.getElementById("display").textContent=current.jp;
+  }
+  if(mode==="romajiToKana"){
+    document.getElementById("display").textContent=current.romaji;
+  }
+  if(mode==="listening"){
+    document.getElementById("display").textContent="🔊 Listening...";
+    speak(current.jp);
+  }
+
+  document.getElementById("answer").value="";
+  document.getElementById("feedback").textContent="";
+}
+
+function checkAnswer(){
+  if(!current) return;
+  const input=document.getElementById("answer").value.toLowerCase();
+  const mode=document.getElementById("mode").value;
+  attempts++;
+
+  let correct=false;
+
+  if(mode==="kanaToRomaji"||mode==="listening"){
+    correct=input===current.romaji;
+  }
+  if(mode==="romajiToKana"){
+    correct=input===current.jp;
+  }
+
+  if(correct){
+    score++;
+    streak++;
+    document.getElementById("feedback").textContent="Correct!";
+    document.getElementById("feedback").className="correct";
+    nextWord();
+  }else{
+    document.getElementById("feedback").textContent="Typing...";
+    document.getElementById("feedback").className="wrong";
+  }
+
+  updateStats();
+  saveProgress();
+}
+
+function updateStats(){
+  document.getElementById("score").textContent=score;
+  document.getElementById("streak").textContent=streak;
+  let acc=attempts?Math.round((score/attempts)*100):0;
+  document.getElementById("accuracy").textContent=acc+"%";
+  document.getElementById("progress").style.width=(score*5)+"%";
+}
+
+function toggleTheme(){
+  document.body.classList.toggle("light");
+}
+
+function speak(text){
+  const utter=new SpeechSynthesisUtterance(text);
+  utter.lang="ja-JP";
+  speechSynthesis.speak(utter);
+}
+
+function loadFlashcard(){
+  const level=document.getElementById("level").value;
+  const words=vocab[level];
+  flashIndex=Math.floor(Math.random()*words.length);
+  flashFlipped=false;
+  document.getElementById("flashcard").textContent=words[flashIndex].jp;
+}
+
+function flipCard(){
+  const level=document.getElementById("level").value;
+  const words=vocab[level];
+  if(!flashFlipped){
+    document.getElementById("flashcard").textContent=words[flashIndex].romaji;
+    flashFlipped=true;
+  }
+}
+
+function markKnown(){
+  score+=2;
+  updateStats();
+  saveProgress();
+}
+</script>
+
+</body>
+</html>
